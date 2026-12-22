@@ -43,6 +43,8 @@ jobs:
       - name: Build hybrid ISO
         run: |
           cd "$PROJECT_DIR"
+          # Ubuntu live-build may ship an older lb config without this option.
+          sed -i '/--bootappend-live-failsafe/d' auto.backup
           chmod +x build.sh auto.backup
           sudo ./build.sh
 
