@@ -31,9 +31,12 @@ jobs:
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
           BUILD_SCRIPT="$(find extracted -type f -name build.sh -print -quit)"
-          test -n "$BUILD_SCRIPT" || { echo "::error::build.sh was not found inside the ZIP."; find extracted -maxdepth 4 -type f; exit 1; }
+          test -n "$BUILD_SCRIPT" || { echo "::error::build.sh was not found inside the ZIP."; exit 1; }
           PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
-          test -f "$PROJECT_DIR/auto.backup" || { echo "::error::auto.backup was not found beside build.sh."; find "$PROJECT_DIR" -maxdepth 3 -type f; exit 1; }
+          if [ ! -f "$PROJECT_DIR/auto.backup" ] && [ -f "$PROJECT_DIR/auto" ]; then
+            cp "$PROJECT_DIR/auto" "$PROJECT_DIR/auto.backup"
+          fi
+          test -f "$PROJECT_DIR/auto.backup" || { echo "::error::Neither auto.backup nor auto exists beside build.sh."; find "$PROJECT_DIR" -maxdepth 4 -type f; exit 1; }
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
