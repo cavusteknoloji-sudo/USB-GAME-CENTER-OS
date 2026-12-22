@@ -58,7 +58,8 @@ jobs:
             --apt-recommends true \
             --apt-options "--yes"
           EOF
-          cp auto.backup auto 2>/dev/null || true
+          # The project ZIP contains an "auto" file; live-build needs this path as a directory.
+          rm -f auto
           chmod +x build.sh auto.backup
           echo "Config script after patch:"
           cat auto.backup
