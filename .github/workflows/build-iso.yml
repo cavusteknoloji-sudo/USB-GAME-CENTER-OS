@@ -1,0 +1,51 @@
+name: Build USB Game Center ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**'
+      - '!README.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap xorriso squashfs-tools git unzip
+
+      - name: Check project files
+        run: |
+          test -f build.sh || { echo "::error::build.sh is missing. Upload the USB_GAME_CENTER_OS project source to the repository root."; exit 1; }
+          test -f auto.backup || { echo "::error::auto.backup is missing. The project build configuration is required."; exit 1; }
+
+      - name: Build hybrid ISO
+        run: |
+          chmod +x build.sh auto.backup
+          sudo ./build.sh
+
+      - name: Locate ISO
+        id: iso
+        run: |
+          ISO="$(find . -maxdepth 3 -type f -iname '*.iso' -print -quit)"
+          test -n "$ISO" || { echo "::error::Build finished but no ISO was found."; exit 1; }
+          echo "path=$ISO" >> "$GITHUB_OUTPUT"
+          echo "Found ISO: $ISO"
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: USB-GAME-CENTER-ISO
+          path: ${{ steps.iso.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7
