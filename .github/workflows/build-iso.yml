@@ -24,20 +24,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap xorriso squashfs-tools git unzip
 
-      - name: Check project files
+      - name: Extract project ZIP
         run: |
-          test -f build.sh || { echo "::error::build.sh is missing. Upload the USB_GAME_CENTER_OS project source to the repository root."; exit 1; }
-          test -f auto.backup || { echo "::error::auto.backup is missing. The project build configuration is required."; exit 1; }
+          ZIP="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
+          test -n "$ZIP" || { echo "::error::Project ZIP was not found in repository root."; exit 1; }
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          BUILD_SCRIPT="$(find extracted -type f -name build.sh -print -quit)"
+          test -n "$BUILD_SCRIPT" || { echo "::error::build.sh was not found inside the ZIP."; find extracted -maxdepth 4 -type f; exit 1; }
+          PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
+          test -f "$PROJECT_DIR/auto.backup" || { echo "::error::auto.backup was not found beside build.sh."; find "$PROJECT_DIR" -maxdepth 3 -type f; exit 1; }
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Build hybrid ISO
         run: |
+          cd "$PROJECT_DIR"
           chmod +x build.sh auto.backup
           sudo ./build.sh
 
       - name: Locate ISO
         id: iso
         run: |
-          ISO="$(find . -maxdepth 3 -type f -iname '*.iso' -print -quit)"
+          ISO="$(find "$PROJECT_DIR" -type f -iname '*.iso' -print -quit)"
           test -n "$ISO" || { echo "::error::Build finished but no ISO was found."; exit 1; }
           echo "path=$ISO" >> "$GITHUB_OUTPUT"
           echo "Found ISO: $ISO"
