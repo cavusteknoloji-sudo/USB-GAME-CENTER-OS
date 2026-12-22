@@ -43,9 +43,29 @@ jobs:
       - name: Build hybrid ISO
         run: |
           cd "$PROJECT_DIR"
-          # Ubuntu live-build may ship an older lb config without this option.
-          sed -i '/--bootappend-live-failsafe/d' auto.backup
+          # Replace the project's config script with a compatible, known-good version.
+          cat > auto.backup <<'EOF'
+          #!/bin/sh
+          set -e
+          lb config noauto \
+            --mode debian \
+            --distribution bookworm \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --archive-areas "main contrib non-free-firmware" \
+            --debian-installer false \
+            --bootappend-live "boot=live components username=user hostname=usb-game-center locales=tr_TR.UTF-8 keyboard-layouts=tr" \
+            --apt-recommends true \
+            --apt-options "--yes"
+          EOF
+          cp auto.backup auto 2>/dev/null || true
           chmod +x build.sh auto.backup
+          echo "Config script after patch:"
+          cat auto.backup
+          if grep -R -- '--bootappend-live-failsafe' .; then
+            echo "::error::Unsupported failsafe option remains in project."
+            exit 1
+          fi
           sudo ./build.sh
 
       - name: Locate ISO
